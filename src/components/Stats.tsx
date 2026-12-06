@@ -34,9 +34,9 @@ export function Stats() {
       </Reveal>
 
       {/* Huecos amplios: cada tarjeta tiene su propio monolito de hielo detrás, separado de los demás */}
-      <dl className="mt-12 grid grid-cols-1 gap-8 sm:mt-16 md:grid-cols-3 md:gap-12">
+      <ul data-stats="" className="mt-12 grid grid-cols-1 gap-8 sm:mt-16 md:grid-cols-3 md:gap-12">
         {stats.map((stat, i) => (
-          <motion.div
+          <motion.li
             key={stat.label}
             {...(reduceMotion
               ? {}
@@ -51,23 +51,23 @@ export function Stats() {
             {/* Vidrio más opaco que el resto: los anillos pasan por detrás de las cifras */}
             <Glass spotlight className="h-full rounded-card [--glass-fill:rgb(22_22_24/0.72)] light:[--glass-fill:rgb(255_255_255/0.8)]">
               <div data-text-block="" className="flex h-full flex-col items-center px-8 py-12 text-center sm:py-14">
-                <dt className="sr-only">
+                <p className="sr-only">
                   {stat.value}
                   {stat.suffix} {stat.label}
-                </dt>
-                <dd aria-hidden="true" className="text-stat">
+                </p>
+                <p aria-hidden="true" className="text-stat">
                   <CountUp value={stat.value} delay={0.2 + i * 0.12} />
                   {stat.suffix && <span className="text-accent">{stat.suffix}</span>}
-                </dd>
+                </p>
                 {/* Sobre vidrio el gris secundario (#86868B) no llega a 4.5:1: se usa blanco al 70 % */}
-                <dd aria-hidden="true" className="mt-4 max-w-[16rem] text-[17px] leading-snug text-fg/70">
+                <p aria-hidden="true" className="mt-4 max-w-[16rem] text-[17px] leading-snug text-fg/70">
                   {stat.label}
-                </dd>
+                </p>
               </div>
             </Glass>
-          </motion.div>
+          </motion.li>
         ))}
-      </dl>
+      </ul>
     </Section>
   );
 }

@@ -6,6 +6,7 @@ import { cv, isPending, projects, publicEmail, site, skills, type CvItem } from 
 export const metadata: Metadata = {
   title: `Hoja de vida · ${site.name}`,
   description: `Versión simple del portafolio de ${site.name}: experiencia, proyectos, educación y habilidades.`,
+  alternates: { canonical: "/cv" },
 };
 
 const DEV = process.env.NODE_ENV !== "production";
@@ -44,12 +45,28 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** Descripción con un fragmento enlazado (item.linkText → item.url). */
+function Linked({ item }: { item: CvItem }) {
+  const text = item.description ?? "";
+  const at = item.linkText ? text.indexOf(item.linkText) : -1;
+  if (!item.url || at < 0) return <T>{text}</T>;
+  return (
+    <>
+      {text.slice(0, at)}
+      <a href={item.url} className="text-accent underline underline-offset-4 hover:decoration-2">
+        {item.linkText}
+      </a>
+      {text.slice(at + item.linkText!.length)}
+    </>
+  );
+}
+
 function Item({ item }: { item: CvItem }) {
   const meta = [item.organization, item.period].filter(Boolean).join(" · ");
   return (
     <div className="cv-item">
       <h3 className="text-[17px] font-semibold tracking-[-0.01em]">
-        {item.url ? (
+        {item.url && !item.linkText ? (
           <a href={item.url} className="underline decoration-line underline-offset-4 hover:decoration-fg">
             <T>{item.title}</T>
           </a>
@@ -64,7 +81,7 @@ function Item({ item }: { item: CvItem }) {
       )}
       {item.description && (
         <p className="mt-2 text-[15px] leading-relaxed text-fg/85">
-          <T>{item.description}</T>
+          <Linked item={item} />
         </p>
       )}
     </div>
@@ -74,6 +91,7 @@ function Item({ item }: { item: CvItem }) {
 /** Hoja de vida: versión simple, sin animaciones ni canvas, para verlo todo rápido (y para imprimir). */
 export default function CvPage() {
   const email = publicEmail(cv.email);
+  const cvProjects = projects.filter((p) => cv.projectSlugs.includes(p.slug));
   const links = [
     ...cv.links,
     ...(cv.portfolio ? [{ label: "Portafolio", href: cv.portfolio }] : []),
@@ -135,7 +153,7 @@ export default function CvPage() {
           </Section>
 
           <Section title="Proyectos">
-            {projects.map((p) => (
+            {cvProjects.map((p) => (
               <div key={p.slug} className="cv-item">
                 <h3 className="text-[17px] font-semibold tracking-[-0.01em]">
                   {p.name} <span className="font-normal text-muted">· {p.year}</span>

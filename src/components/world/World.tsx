@@ -5,24 +5,29 @@ import { useReducedMotion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { chapters } from "@/content";
+import { hasAcceleratedWebGL } from "@/lib/webgl";
 import { markFirstFrame, world } from "@/lib/world";
 
 // three.js, R3F y el postprocesado se cargan aparte, sin bloquear el HTML.
 const WorldCanvas = dynamic(() => import("./WorldCanvas"), { ssr: false });
 
 /** Capa 3D fija detrás de todo el sitio. Con `?debug` muestra el capítulo y el progreso. */
-export function World() {
+export function World({ photo }: { photo?: string }) {
   const reduceMotion = useReducedMotion() ?? false;
   const [mobile, setMobile] = useState<boolean | null>(null);
   const [debug, setDebug] = useState(false);
   // Diagnóstico de rendimiento: ?nobloom quita el postprocesado, ?nomorph las partículas centrales,
   // ?noice el hielo, ?nofog los bancos de niebla del cielo
   const [flags, setFlags] = useState({ effects: true, morph: true, ice: true, fog: true });
+  // Perfil bajo: sin postprocesado, así que la viñeta se hace con CSS
+  const [low, setLow] = useState(false);
 
   useEffect(() => {
-    // Sin WebGL no se monta el canvas: se sugiere la versión simple (SimpleVersionNotice)
-    const probe = document.createElement("canvas");
-    world.webgl = !!(probe.getContext("webgl2") || probe.getContext("webgl"));
+    // Sin WebGL acelerado (sin WebGL o solo por software) no se monta el canvas: se sugiere la versión
+    // simple (SimpleVersionNotice). ?gl=software fuerza el 3D aunque sea por software (pruebas).
+    world.webgl = hasAcceleratedWebGL() || new URLSearchParams(location.search).get("gl") === "software";
+    // Diagnóstico: ?no3d no monta la escena (para medir lo que cuesta solo el HTML)
+    if (new URLSearchParams(location.search).has("no3d")) world.webgl = false;
     if (!world.webgl) {
       markFirstFrame(); // la pantalla de carga no espera a una escena que no va a existir
       return;
@@ -45,7 +50,15 @@ export function World() {
   return (
     <>
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10">
-        {mobile !== null && <WorldCanvas mobile={mobile} reduceMotion={reduceMotion} {...flags} />}
+        {mobile !== null && (
+          <WorldCanvas mobile={mobile} reduceMotion={reduceMotion} photo={photo} {...flags} onProfile={(p) => setLow(p === "bajo")} />
+        )}
+        {low && (
+          <div
+            className="absolute inset-0"
+            style={{ background: "radial-gradient(ellipse 75% 70% at 50% 50%, transparent 55%, rgb(0 0 0 / 0.55) 100%)" }}
+          />
+        )}
       </div>
       {debug && <DebugHud />}
     </>

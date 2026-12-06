@@ -7,7 +7,7 @@ import { Bloom, EffectComposer, Noise, Vignette } from "@react-three/postprocess
 import { BlendFunction } from "postprocessing";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { about, chapters, site } from "@/content";
+import { chapters, site } from "@/content";
 import { chapterParam, markFirstFrame, world } from "@/lib/world";
 import { FogSky, GodRays, IceFloor } from "./atmosphere";
 import { IceMonoliths, IceShards, useFrostMaps, useIceBuffer } from "./ice";
@@ -26,6 +26,10 @@ const LAST = chapters.length - 1;
 const v3 = (p: readonly number[]) => new THREE.Vector3(p[0], p[1], p[2]);
 
 type Flags = { effects?: boolean; morph?: boolean; ice?: boolean; fog?: boolean };
+export type Profile = "midiendo" | "alto" | "bajo";
+
+/** Perfil bajo: menos partículas, sin bloom ni bancos de niebla, hielo simple, DPR 1. */
+const PARTICLES = { alto: 40000, movil: 12000, bajo: 8000 };
 
 /**
  * Un único canvas fijo detrás de todo el sitio.
@@ -40,9 +44,23 @@ export default function WorldCanvas({
   morph = true,
   ice = true,
   fog = true,
-}: { mobile: boolean; reduceMotion: boolean } & Flags) {
+  onProfile,
+  photo,
+}: { mobile: boolean; reduceMotion: boolean; onProfile?: (p: Profile) => void; photo?: string } & Flags) {
   const [hidden, setHidden] = useState(false);
   const [lowQuality, setLowQuality] = useState(false);
+  // Perfil de rendimiento: se decide midiendo los primeros fotogramas (ver PerfProbe).
+  // ?calidad=alta|baja lo fuerza (para pruebas).
+  const [profile, setProfile] = useState<Profile>(() => {
+    const forced = new URLSearchParams(window.location.search).get("calidad");
+    return forced === "baja" ? "bajo" : forced === "alta" ? "alto" : "midiendo";
+  });
+  const low = profile === "bajo";
+  useEffect(() => {
+    world.lowPower = low;
+    if (profile !== "midiendo") document.documentElement.dataset.perf = profile;
+    onProfile?.(profile);
+  }, [profile, low, onProfile]);
   const [portrait, setPortrait] = useState<Portrait | null>(null);
 
   // Estado compartido entre las capas de la escena (se actualiza una vez por frame)
@@ -53,30 +71,42 @@ export default function WorldCanvas({
   useEffect(() => {
     const onVis = () => setHidden(document.hidden);
     document.addEventListener("visibilitychange", onVis);
-    loadPortrait(about.photo).then(setPortrait);
+    loadPortrait(photo ?? "").then(setPortrait);
     return () => document.removeEventListener("visibilitychange", onVis);
   }, []);
 
   return (
     <Canvas
-      dpr={[1, 1.5]}
+      dpr={low ? 1 : [1, 1.5]}
       frameloop={hidden ? "never" : "always"}
       camera={{ fov: FOV, near: 0.1, far: 200, position: chapters[0].camera.position }}
       gl={{ antialias: false, alpha: false, powerPreference: "high-performance", stencil: false }}
+      // En producción no se consulta el resultado de cada shader al compilarlo: esa consulta obliga a
+      // esperar la compilación en el hilo principal (los errores ya se ven en desarrollo)
+      onCreated={({ gl }) => void (gl.debug.checkShaderErrors = process.env.NODE_ENV !== "production")}
     >
       <color attach="background" args={["#000000"]} />
       <CameraRig reduceMotion={reduceMotion} />
       <TextRectsUpdater uniforms={textRects} />
       <TrailUpdater uniforms={trail} />
       <FigureLayout figures={figures} mobile={mobile} portraitAspect={portrait?.aspect ?? 0.8} />
-      <QualityMonitor onLow={() => setLowQuality(true)} />
+      {/* Red de seguridad: si después de la entrada el equipo no sostiene 40 fps, perfil bajo completo */}
+      <QualityMonitor
+        onLow={() => {
+          setLowQuality(true);
+          setProfile("bajo");
+        }}
+      />
+      {profile === "midiendo" && <PerfProbe onDone={setProfile} />}
+      {/* Sin partículas (?nomorph) la escena está lista en cuanto se decide el perfil */}
+      {profile !== "midiendo" && !morph && <ReadyOnFrame />}
       {/* Etiquetas HUD de los proyectos (solo escritorio) */}
       {!mobile && <HudAnchors figures={figures} />}
       {/* Núcleo de la esfera de Habilidades en pantalla: de ahí salen las líneas de las etiquetas */}
       <SkillsAnchor figures={figures} />
 
       {/* Atmósfera */}
-      <FogSky volumetric={!mobile && fog} textRects={textRects} />
+      <FogSky volumetric={!mobile && fog && !low} textRects={textRects} />
 
       {/* Entorno de luz para los reflejos del hielo: Lightformers locales, sin HDRI */}
       <Environment resolution={128} frames={1}>
@@ -91,19 +121,21 @@ export default function WorldCanvas({
         <Lightformer form="circle" intensity={8} color="#ffffff" position={[2, 6, 2]} scale={0.6} />
       </Environment>
 
-      <Stars mobile={mobile} reduceMotion={reduceMotion} textRects={textRects} />
+      <Stars mobile={mobile || low} reduceMotion={reduceMotion} textRects={textRects} />
       <IceWorld
         figures={figures}
         trail={trail}
         textRects={textRects}
         mobile={mobile}
         ice={ice}
-        lowQuality={lowQuality}
+        lowQuality={lowQuality || low}
         reduceMotion={reduceMotion}
       />
       {portrait && <PortraitScene portrait={portrait} figures={figures} textRects={textRects} reduceMotion={reduceMotion} />}
-      {morph && portrait && (
+      {/* Las partículas se generan cuando ya se sabe el perfil (su cantidad depende de él) */}
+      {morph && portrait && profile !== "midiendo" && (
         <MorphParticles
+          count={low ? PARTICLES.bajo : mobile ? PARTICLES.movil : PARTICLES.alto}
           mobile={mobile}
           reduceMotion={reduceMotion}
           textRects={textRects}
@@ -113,7 +145,7 @@ export default function WorldCanvas({
         />
       )}
 
-      {effects && (
+      {effects && !low && (
         <EffectComposer multisampling={0} enableNormalPass={false}>
           {/* Umbral 1: solo lo que pasa de 1 (azul cercano y fuego) brilla; el blanco no.
               En móvil, bloom a media resolución y con menos niveles: es lo más caro del postprocesado */}
@@ -148,8 +180,6 @@ function CameraRig({ reduceMotion }: { reduceMotion: boolean }) {
   );
   const tmp = useMemo(() => ({ p: new THREE.Vector3(), t: new THREE.Vector3() }), []);
   const pointer = useRef({ x: 0, y: 0, sx: 0, sy: 0 });
-  const first = useRef(true);
-
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
@@ -180,10 +210,6 @@ function CameraRig({ reduceMotion }: { reduceMotion: boolean }) {
     camera.position.set(tmp.p.x + pt.sx, tmp.p.y + pt.sy, tmp.p.z);
     camera.lookAt(tmp.t);
 
-    if (first.current) {
-      first.current = false;
-      requestAnimationFrame(markFirstFrame);
-    }
   }, -2);
 
   return null;
@@ -257,9 +283,69 @@ function SkillsAnchor({ figures }: { figures: FigureUniforms }) {
   return null;
 }
 
+/** Avisa (una vez) de que la escena ya se dibujó completa: la pantalla de carga puede abrirse. */
+function ReadyOnFrame() {
+  const done = useRef(false);
+  useFrame(() => {
+    if (done.current) return;
+    done.current = true;
+    requestAnimationFrame(markFirstFrame);
+  });
+  return null;
+}
+
 /**
- * Si el equipo no sostiene 40 fps (dos ventanas seguidas de 1,5 s, después de la entrada),
- * el hielo pasa a un material sin transmisión. No vuelve atrás: evita parpadeos de calidad.
+ * Detecta equipos lentos al cargar, mientras se ve la pantalla de carga: mide 60 fotogramas
+ * (tras 10 de calentamiento) y decide el perfil antes de generar las partículas.
+ *
+ * Mide el TRABAJO del hilo principal en cada frame, no el tiempo entre frames: en un móvil de
+ * 60 Hz el intervalo siempre es ≥ 16,7 ms aunque el equipo vaya sobrado. Al empezar el frame se
+ * anota la hora y se programa un mensaje (MessageChannel); el mensaje llega cuando termina la tarea
+ * del frame (actualización + dibujo), así que la diferencia es lo que costó.
+ */
+const PROBE_WARMUP = 10;
+const PROBE_FRAMES = 60;
+/** Mediana de trabajo por frame a partir de la cual el equipo se considera lento (ms). */
+const PROBE_LIMIT_MS = 9;
+function PerfProbe({ onDone }: { onDone: (p: Profile) => void }) {
+  const state = useRef({ n: 0, samples: [] as number[], done: false, t0: 0 });
+  const channel = useRef<MessageChannel | null>(null);
+
+  useEffect(() => {
+    const ch = new MessageChannel();
+    const st = state.current;
+    // Llega cuando termina la tarea del frame: la diferencia con t0 es el trabajo del frame
+    ch.port1.onmessage = () => {
+      if (st.done) return;
+      st.samples.push(performance.now() - st.t0);
+      if (st.samples.length < PROBE_FRAMES) return;
+      st.done = true;
+      const sorted = [...st.samples].sort((a, b) => a - b);
+      const median = sorted[sorted.length >> 1];
+      document.documentElement.dataset.perfMs = median.toFixed(1);
+      onDone(median > PROBE_LIMIT_MS ? "bajo" : "alto");
+    };
+    channel.current = ch;
+    return () => {
+      ch.port1.close();
+      channel.current = null;
+    };
+  }, [onDone]);
+
+  useFrame(() => {
+    const st = state.current;
+    const ch = channel.current;
+    if (!ch || st.done || ++st.n <= PROBE_WARMUP) return;
+    st.t0 = performance.now();
+    ch.port2.postMessage(0);
+  }, -10);
+  return null;
+}
+
+/**
+ * Si el equipo no sostiene 40 fps (dos ventanas seguidas de 1,5 s, después de la entrada), pasa al
+ * perfil bajo (hielo sin transmisión, menos partículas, sin bloom). Complementa a PerfProbe por si
+ * esa medición inicial se equivocó. No vuelve atrás: evita parpadeos de calidad.
  */
 function QualityMonitor({ onLow }: { onLow: () => void }) {
   const acc = useRef({ t: 0, frames: 0, strikes: 0, done: false });
@@ -373,10 +459,10 @@ function Stars({ mobile, reduceMotion, textRects }: SceneProps) {
 
 /* ─────────────────── Partículas que se transforman ─────────────────── */
 
-type MorphProps = SceneProps & { figures: FigureUniforms; trail: TrailUniforms; portrait: Portrait };
+type MorphProps = SceneProps & { figures: FigureUniforms; trail: TrailUniforms; portrait: Portrait; count: number };
 
 function MorphParticles(props: MorphProps) {
-  const { mobile, portrait } = props;
+  const { mobile, portrait, count } = props;
   const [shapes, setShapes] = useState<ShapeSet | null>(null);
 
   // Las formas se generan cuando la fuente está lista (el texto de contacto la necesita)
@@ -386,7 +472,7 @@ function MorphParticles(props: MorphProps) {
       if (!alive) return;
       const family = getComputedStyle(document.body).fontFamily;
       setShapes(
-        buildShapes(mobile ? 12000 : 40000, { mobile, contactLabel: site.shortName, fontFamily: family, portrait: portrait.pixels }),
+        buildShapes(count, { mobile, contactLabel: site.shortName, fontFamily: family, portrait: portrait.pixels }),
       );
     };
     const fonts = document.fonts;
@@ -395,10 +481,16 @@ function MorphParticles(props: MorphProps) {
     return () => {
       alive = false;
     };
-  }, [mobile, portrait]);
+  }, [mobile, portrait, count]);
 
   if (!shapes) return null;
-  return <MorphPoints {...props} shapes={shapes} />;
+  return (
+    <>
+      <MorphPoints {...props} shapes={shapes} />
+      {/* La pantalla de carga espera a que las partículas ya estén dibujadas */}
+      <ReadyOnFrame />
+    </>
+  );
 }
 
 function MorphPoints({ shapes, mobile, reduceMotion, textRects, figures, trail }: MorphProps & { shapes: ShapeSet }) {

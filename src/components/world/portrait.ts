@@ -16,7 +16,8 @@ function placeholderSilhouette(): HTMLCanvasElement {
   const c = document.createElement("canvas");
   c.width = W;
   c.height = H;
-  const g = c.getContext("2d")!;
+  // Lienzo en CPU: luego se leen sus píxeles (desde un lienzo en GPU, esa lectura bloquea)
+  const g = c.getContext("2d", { willReadFrequently: true })!;
   // Luz lateral fría: más clara a la izquierda, borde azul a la derecha
   const fill = g.createLinearGradient(0, 0, W, 0);
   fill.addColorStop(0, "#c9d6e6");
@@ -67,6 +68,8 @@ export function loadPortrait(url: string): Promise<Portrait> {
       const source = placeholderSilhouette();
       resolve({ source, pixels: readPixels(source), aspect: source.width / source.height, placeholder: true });
     };
+    // Sin foto (todavía no existe en /public): silueta de marcador, sin pedir nada al servidor
+    if (!url) return fallback();
     const img = new Image();
     img.decoding = "async";
     img.onload = () => {

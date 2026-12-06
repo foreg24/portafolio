@@ -574,7 +574,7 @@ export function IceMonoliths({
   const gaps = useRef({ x: 999, y: 999 });
   useEffect(() => {
     const measure = () => {
-      const boxes = [...document.querySelectorAll<HTMLElement>("#cifras dl > div")].map(docBox);
+      const boxes = [...document.querySelectorAll<HTMLElement>("#cifras [data-stats] > li")].map(docBox);
       cards.current = boxes;
       // Hueco mínimo entre tarjetas vecinas, en horizontal y en vertical
       let gx = 999, gy = 999;

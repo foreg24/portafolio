@@ -25,7 +25,9 @@ export function Manifesto() {
   return (
     <section ref={ref} id={manifesto.id} className="relative h-[200svh] px-6">
       <div data-sticky="" className="sticky top-0 flex h-svh items-center">
-        <p data-text-block="" className="scrim mx-auto max-w-5xl select-none text-display" aria-label={manifesto.text}>
+        <p data-text-block="" className="scrim mx-auto max-w-5xl select-none text-display">
+          <span className="sr-only">{manifesto.text}</span>
+          <span aria-hidden="true">
           {words.map((word, i) => {
             // El efecto va del 10% al 85% del recorrido: hay un momento quieto al entrar y al salir.
             const start = 0.1 + (i / words.length) * 0.75;
@@ -36,6 +38,7 @@ export function Manifesto() {
               </Word>
             );
           })}
+          </span>
         </p>
       </div>
     </section>

@@ -46,6 +46,11 @@ export const world = {
   skillFocus: -1,
   /** Salida hacia otra página: 0 → 1 dispersa y apaga las partículas (ver lib/transition). */
   exit: 0,
+  /**
+   * Perfil de rendimiento bajo (equipo lento, detectado al cargar): menos partículas, sin bloom ni
+   * bancos de niebla, hielo simple, DPR 1 y etiquetas HUD sin líneas.
+   */
+  lowPower: false,
   /** true: la cámara salta a su sitio en el siguiente frame (al volver de un caso de estudio). */
   snap: false,
 };

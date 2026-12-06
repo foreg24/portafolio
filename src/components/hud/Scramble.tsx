@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ElementType } from "react";
+import { diag } from "@/lib/diag";
 
 const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&*+=<>/\\";
 const reduceMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -10,7 +11,7 @@ const reduceMotion = () => typeof window !== "undefined" && window.matchMedia("(
  * momento distinto; espacios y signos se mantienen. Dura `duration` ms (< 600). Devuelve un cancelador.
  */
 export function scrambleTo(el: HTMLElement, text: string, duration = 520): () => void {
-  if (reduceMotion()) {
+  if (reduceMotion() || diag("noscramble")) {
     el.textContent = text;
     return () => {};
   }
@@ -40,7 +41,8 @@ export function scrambleTo(el: HTMLElement, text: string, duration = 520): () =>
 /**
  * Texto que se "descifra" la primera vez que entra en pantalla.
  * El texto final ocupa su sitio (invisible) y el descifrado se dibuja encima: no hay saltos de diseño.
- * Los lectores de pantalla leen siempre el texto final.
+ * Los lectores de pantalla leen siempre el texto final (en un span sr-only: aria-label no está
+ * permitido en párrafos).
  */
 export function Scramble({
   text,
@@ -77,7 +79,8 @@ export function Scramble({
   }, [text, duration]);
 
   return (
-    <Tag ref={root} className={className} aria-label={text}>
+    <Tag ref={root} className={className}>
+      <span className="sr-only">{text}</span>
       <span aria-hidden="true" className="relative inline-block">
         <span className="invisible">{text}</span>
         <span ref={overlay} className="absolute inset-0">

@@ -54,12 +54,28 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function Item({ item }: { item: CvItem }) {
   const meta = clean([item.organization, item.period].filter(Boolean).join(" · "));
+  const text = clean(item.description);
+  // Enlace dentro de la descripción: el fragmento seguido de la URL completa (legible al imprimir)
+  const at = item.linkText && item.url ? text.indexOf(item.linkText) : -1;
+  // La URL va después del fragmento (y de las comillas que lo cierran, si las hay)
+  let end = at + (item.linkText?.length ?? 0);
+  if (at >= 0 && /[»"”']/.test(text[end] ?? "")) end++;
   return (
     <View style={s.item} wrap={false}>
       <Text style={s.title}>{clean(item.title)}</Text>
       {meta ? <Text style={s.meta}>{meta}</Text> : null}
-      {item.description ? <Text style={s.text}>{clean(item.description)}</Text> : null}
-      {item.url ? <Text style={s.small}>{shortUrl(item.url)}</Text> : null}
+      {text && at >= 0 ? (
+        <Text style={s.text}>
+          {text.slice(0, end)} (
+          <Link src={item.url!} style={s.link}>
+            {item.url}
+          </Link>
+          ){text.slice(end)}
+        </Text>
+      ) : text ? (
+        <Text style={s.text}>{text}</Text>
+      ) : null}
+      {item.url && at < 0 ? <Text style={s.small}>{shortUrl(item.url)}</Text> : null}
     </View>
   );
 }
@@ -106,7 +122,9 @@ function CvDocument() {
         </Section>
 
         <Section title="Proyectos">
-          {projects.map((p) => (
+          {projects
+            .filter((p) => cv.projectSlugs.includes(p.slug))
+            .map((p) => (
             <View key={p.slug} style={s.item} wrap={false}>
               <Text style={s.title}>
                 {p.name} · {p.year}

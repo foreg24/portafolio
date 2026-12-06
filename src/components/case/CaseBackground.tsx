@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { veil } from "@/lib/transition";
+import { hasAcceleratedWebGL } from "@/lib/webgl";
 
 type Props = {
   /** Proyecto (slug de `projects`): define la figura de partículas. */
@@ -28,13 +29,13 @@ export function CaseBackground({ project, hasImage }: Props) {
     let disposed = false;
     let cleanup = () => {};
 
-    const probe = document.createElement("canvas");
-    if (!(probe.getContext("webgl2") || probe.getContext("webgl"))) {
-      veil.reveal();
-      return;
-    }
-
-    (async () => {
+    const start = async () => {
+      if (disposed) return;
+      // Sin WebGL acelerado, solo la niebla (CSS): las partículas por software congelarían la página
+      if (!hasAcceleratedWebGL()) {
+        veil.reveal();
+        return;
+      }
       const THREE = await import("three");
       const { projectFigure } = await import("@/components/world/shapes");
       if (disposed) return;
@@ -234,10 +235,20 @@ export function CaseBackground({ project, hasImage }: Props) {
         renderer.dispose();
         renderer.domElement.remove();
       };
-    })();
+    };
+
+    // El fondo es decoración: si se entra directo, arranca cuando el contenido ya está pintado y la
+    // página quedó libre (no compite con la hidratación). Si se llega con la transición (velo negro
+    // encima), arranca ya, porque es lo que destapa la página.
+    const veilEl = document.getElementById("page-veil");
+    const covered = !!veilEl && Number(getComputedStyle(veilEl).opacity) > 0.01;
+    let idle = 0;
+    if (covered || !("requestIdleCallback" in window)) start();
+    else idle = window.requestIdleCallback(() => void start(), { timeout: 2500 });
 
     return () => {
       disposed = true;
+      if (idle) window.cancelIdleCallback(idle);
       cleanup();
     };
   }, [project, hasImage]);

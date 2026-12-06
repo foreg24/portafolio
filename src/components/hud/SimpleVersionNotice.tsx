@@ -22,7 +22,7 @@ export function SimpleVersionNotice() {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     // Se decide tras la carga, cuando World ya comprobó WebGL
     const id = window.setTimeout(() => {
-      if (!world.webgl) setReason("Tu navegador no muestra gráficos 3D.");
+      if (!world.webgl) setReason("Tu navegador no tiene gráficos 3D acelerados, así que el portafolio se muestra sin ellos.");
       else if (reduce) setReason("Tienes activado «reducir movimiento».");
     }, 2500);
     return () => window.clearTimeout(id);

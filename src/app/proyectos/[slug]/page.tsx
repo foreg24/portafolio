@@ -31,9 +31,15 @@ function load(slug: string) {
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const data = load((await params).slug);
   if (!data) return {};
+  const title = `${data.project.name} · Caso de estudio · ${site.shortName}`;
+  const description = `${data.project.tagline} ${data.study.problem.split(". ")[0]}.`;
+  // La imagen la genera opengraph-image.tsx (con el nombre del proyecto) y Next la enlaza sola
   return {
-    title: `${data.project.name} · Caso de estudio · ${site.shortName}`,
-    description: `${data.project.tagline} ${data.study.problem.split(". ")[0]}.`,
+    title,
+    description,
+    alternates: { canonical: `/proyectos/${data.study.slug}` },
+    openGraph: { title, description, type: "article", url: `/proyectos/${data.study.slug}`, siteName: site.shortName, locale: site.locale },
+    twitter: { card: "summary_large_image", title, description },
   };
 }
 

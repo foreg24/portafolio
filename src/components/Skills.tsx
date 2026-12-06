@@ -24,6 +24,7 @@ import { Reveal } from "@/components/Reveal";
 import { Scramble } from "@/components/hud/Scramble";
 import { caseFor, projects, skills, skillsSection, stackLogos } from "@/content";
 import { orbitLayout, type OrbitLabel } from "@/lib/skillsOrbit";
+import { diag } from "@/lib/diag";
 import { world } from "@/lib/world";
 
 // Solo los iconos que se usan (importarlos todos sumaría megas al paquete)
@@ -54,7 +55,7 @@ type Layout = ReturnType<typeof orbitLayout> & { width: number; height: number }
  */
 export function Skills() {
   const orbitRef = useRef<HTMLDivElement>(null);
-  const svgRef = useRef<SVGSVGElement>(null);
+  const lineRefs = useRef<(HTMLDivElement | null)[]>([]);
   const plaqueRef = useRef<HTMLDivElement>(null);
   const labelRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [layout, setLayout] = useState<Layout | null>(null);
@@ -80,11 +81,10 @@ export function Skills() {
 
   // Líneas del núcleo a cada etiqueta: el núcleo lo proyecta la escena en cada frame (world.skills)
   useEffect(() => {
-    if (!layout) return;
+    if (!layout || diag("noskills")) return;
     const orbit = orbitRef.current;
-    const svg = svgRef.current;
-    if (!orbit || !svg) return;
-    const lines = [...svg.querySelectorAll<SVGLineElement>("line")];
+    if (!orbit) return;
+    const lines = lineRefs.current;
     // Posición del área en el documento: se mide una vez (y al cambiar el layout); en cada frame
     // solo se resta el scroll, sin leer el layout (eso forzaría un reflow por frame)
     let docLeft = 0;
@@ -96,32 +96,36 @@ export function Skills() {
     };
     measure();
     ScrollTrigger.addEventListener("refresh", measure);
-    let drawn = true;
+    // Solo se escribe transform y opacity, y solo si cambiaron (las líneas son <div> girados)
+    const memo = { transform: new WeakMap<HTMLElement, string>(), opacity: new WeakMap<HTMLElement, string>() };
+    const set = (el: HTMLElement, prop: "transform" | "opacity", v: string) => {
+      if (memo[prop].get(el) === v) return;
+      memo[prop].set(el, v);
+      el.style[prop] = v;
+    };
     const tick = () => {
       // Sin WebGL no hay núcleo proyectado: las líneas salen del centro del área
       const w = world.webgl ? world.skills.w : 1;
       if (w <= 0) {
-        if (drawn) lines.forEach((l) => (l.style.opacity = "0"));
-        drawn = false;
+        lines.forEach((l) => l && set(l, "opacity", "0"));
         return;
       }
-      drawn = true;
       const left = docLeft - window.scrollX;
       const top = docTop - window.scrollY;
       const nx = world.webgl ? world.skills.cx - left : layout.cx;
       const ny = world.webgl ? world.skills.cy - top : layout.cy;
       lines.forEach((line, i) => {
+        if (!line) return;
         const l = layout.labels[i];
         // La línea nace en el borde del núcleo, no en su centro
         const dx = l.x - nx;
         const dy = l.y - ny;
         const len = Math.hypot(dx, dy) || 1;
         const start = Math.min(layout.R * 0.28, len * 0.4);
-        line.setAttribute("x1", String(nx + (dx / len) * start));
-        line.setAttribute("y1", String(ny + (dy / len) * start));
-        line.setAttribute("x2", String(l.x));
-        line.setAttribute("y2", String(l.y));
-        line.style.opacity = String(w * (active === -1 ? 0.55 : active === i ? 1 : 0.25));
+        const x1 = nx + (dx / len) * start;
+        const y1 = ny + (dy / len) * start;
+        set(line, "transform", `translate(${x1.toFixed(1)}px, ${y1.toFixed(1)}px) rotate(${Math.atan2(dy, dx).toFixed(4)}rad) scaleX(${(len - start).toFixed(1)})`);
+        set(line, "opacity", (w * (active === -1 ? 0.55 : active === i ? 1 : 0.25)).toFixed(2));
       });
     };
     gsap.ticker.add(tick);
@@ -216,11 +220,17 @@ export function Skills() {
       {/* Órbita: la esfera la dibuja la escena 3D justo aquí (fitSkillsOrbit) */}
       <div className="relative mx-auto mt-6 flex w-full max-w-6xl flex-1 flex-col">
         <div id="skills-orbit" ref={orbitRef} className="relative min-h-[360px] flex-1 md:min-h-[380px]">
-          <svg ref={svgRef} aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full overflow-visible">
-            {skills.map((s) => (
-              <line key={s.area} stroke="currentColor" strokeWidth="1" className="text-fg/60" style={{ opacity: 0 }} />
+          {/* Líneas del núcleo a cada etiqueta: <div> de 1 × 1 px estirados y girados con transform */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+            {skills.map((s, i) => (
+              <div
+                key={s.area}
+                ref={(el) => void (lineRefs.current[i] = el)}
+                className="absolute left-0 top-0 h-px w-px origin-[0_50%] bg-fg/60 will-change-transform"
+                style={{ opacity: 0 }}
+              />
             ))}
-          </svg>
+          </div>
 
           <ul aria-label={skillsSection.eyebrow}>
             {skills.map((s, i) => (

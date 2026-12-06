@@ -321,7 +321,9 @@ export type CvItem = {
   organization?: string;
   period?: string;
   description?: string;
+  /** Con `linkText`, el enlace va sobre ese fragmento de la descripción; sin él, sobre el título. */
   url?: string;
+  linkText?: string;
 };
 
 export const cv = {
@@ -364,6 +366,11 @@ export const cv = {
       description: "Reconocimiento por Excelencia Académica (2025).",
     },
   ] satisfies CvItem[],
+  /**
+   * Proyectos del portafolio que van en el CV. El Banco no: ya está en Experiencia (la práctica),
+   * con la misma descripción. En el portafolio inmersivo sigue como capítulo.
+   */
+  projectSlugs: ["flarelet", "biomorfia", "trankas"],
   /** Además de los proyectos del portafolio (projects) */
   extraProjects: [
     { title: "Página web de la Fundación Elojim Jadach" },
@@ -375,6 +382,7 @@ export const cv = {
       title: "NASA Space Apps Challenge Neiva 2025 · Top 10",
       description: "Con «NSJ – Visor de Órbitas NEO 3D», un visor 3D interactivo de órbitas de asteroides cercanos a la Tierra.",
       url: "https://nsjnsac.github.io/meteormadness/",
+      linkText: "NSJ – Visor de Órbitas NEO 3D",
     },
     { title: "NASA Space Apps Challenge 2026", description: "Participante con Flarelet." },
     {
