@@ -2,6 +2,7 @@
 
 import { Environment, Lightformer } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Bloom, EffectComposer, Noise, Vignette } from "@react-three/postprocessing";
 import { BlendFunction } from "postprocessing";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -11,12 +12,12 @@ import { chapterParam, markFirstFrame, world } from "@/lib/world";
 import { FogSky, GodRays, IceFloor } from "./atmosphere";
 import { IceMonoliths, IceShards, useFrostMaps, useIceBuffer } from "./ice";
 import { HudAnchors } from "./hudAnchors";
-import { fitHeroCrystal, layoutFigures } from "./layout";
+import { fitHeroCrystal, fitSkillsOrbit, layoutFigures } from "./layout";
 import { createFigureUniforms, createMorph, type FigureUniforms } from "./morph";
 import { fragmentShader, pathDust, vertexShader } from "./particles";
 import { loadPortrait, type Portrait } from "./portrait";
 import { portraitResolve, PortraitScene } from "./portraitScene";
-import { buildShapes, SHAPE_COUNT, type ShapeSet } from "./shapes";
+import { buildShapes, ORBIT_RINGS, ORBIT_SHAPE, SHAPE_COUNT, type ShapeSet } from "./shapes";
 import { createTextRectUniforms, TextRects, type TextRectUniforms } from "./textRects";
 import { createTrailUniforms, CursorTrail, type TrailUniforms } from "./trail";
 
@@ -71,6 +72,8 @@ export default function WorldCanvas({
       <QualityMonitor onLow={() => setLowQuality(true)} />
       {/* Etiquetas HUD de los proyectos (solo escritorio) */}
       {!mobile && <HudAnchors figures={figures} />}
+      {/* Núcleo de la esfera de Habilidades en pantalla: de ahí salen las líneas de las etiquetas */}
+      <SkillsAnchor figures={figures} />
 
       {/* Atmósfera */}
       <FogSky volumetric={!mobile && fog} textRects={textRects} />
@@ -162,7 +165,8 @@ function CameraRig({ reduceMotion }: { reduceMotion: boolean }) {
     const d = Math.min(delta, 1 / 20);
     const goal = world.intro * chapterParam(world.progress);
     // Suavizado de la cámara (Lenis ya suaviza el scroll; esto absorbe saltos de anclas)
-    world.u = reduceMotion ? goal : THREE.MathUtils.damp(world.u, goal, 6, d);
+    world.u = reduceMotion || world.snap ? goal : THREE.MathUtils.damp(world.u, goal, 6, d);
+    world.snap = false;
     const t = THREE.MathUtils.clamp(world.u / LAST, 0, 1);
 
     curves.position.getPoint(t, tmp.p);
@@ -214,16 +218,42 @@ function FigureLayout({ figures, mobile, portraitAspect }: { figures: FigureUnif
     const relayout = () => {
       layoutFigures(figures, FOV, size.width / size.height, mobile, portraitAspect);
       fitHeroCrystal(figures, FOV);
+      fitSkillsOrbit(figures, FOV);
     };
     relayout();
     window.addEventListener("resize", relayout);
+    // El alto de las secciones puede cambiar después de cargar (fuentes, contenido): se vuelve a medir
+    ScrollTrigger.addEventListener("refresh", relayout);
     document.fonts?.ready.then(relayout);
     const id = window.setTimeout(relayout, 400);
     return () => {
       window.removeEventListener("resize", relayout);
+      ScrollTrigger.removeEventListener("refresh", relayout);
       window.clearTimeout(id);
     };
   }, [figures, size.width, size.height, mobile, portraitAspect]);
+  return null;
+}
+
+const SKILLS_CHAPTER = chapters.findIndex((c) => c.id === "habilidades");
+
+/** Proyecta el núcleo de la esfera orbital a píxeles (world.skills), para las líneas del HTML. */
+function SkillsAnchor({ figures }: { figures: FigureUniforms }) {
+  const { camera, size } = useThree();
+  const v = useMemo(() => new THREE.Vector3(), []);
+  useFrame(() => {
+    const w = THREE.MathUtils.clamp(1 - Math.abs(world.u - SKILLS_CHAPTER) / 0.45, 0, 1);
+    world.skills.w = w;
+    if (w <= 0) return;
+    // Pausa del capítulo: la cámara está quieta y la esfera sube lo mismo que el HTML.
+    // La cámara de Habilidades mira de frente (por -z), así que "arriba" en pantalla es +y.
+    const sc = world.skillsScroll;
+    const dy = THREE.MathUtils.clamp(window.scrollY - sc.top, 0, sc.hold);
+    figures.uOffset.value[ORBIT_SHAPE].set(0, dy * sc.worldPerPx, 0);
+    v.copy(figures.uCenter.value[ORBIT_SHAPE]).add(figures.uOffset.value[ORBIT_SHAPE]).project(camera);
+    world.skills.cx = (v.x * 0.5 + 0.5) * size.width;
+    world.skills.cy = (1 - (v.y * 0.5 + 0.5)) * size.height;
+  });
   return null;
 }
 
@@ -414,6 +444,16 @@ function MorphPoints({ shapes, mobile, reduceMotion, textRects, figures, trail }
     u.uOpacity.value = baseOpacity * (0.25 + 0.75 * intro);
     // Sobre mí: las partículas del retrato ceden el paso a la foto real
     u.uPortrait.value = portraitResolve(world.u);
+    // Habilidades: el anillo del área elegida se enciende (y se apaga) con suavidad
+    let any = 0;
+    for (let r = 0; r < ORBIT_RINGS.length; r++) {
+      const goal = world.skillFocus === r ? 1 : 0;
+      u.uRingFocus.value[r] = reduceMotion ? goal : THREE.MathUtils.damp(u.uRingFocus.value[r], goal, 8, d);
+      any = Math.max(any, u.uRingFocus.value[r]);
+    }
+    u.uRingAny.value = any;
+    // Salida hacia un caso de estudio
+    u.uExit.value = world.exit;
   });
   /* eslint-enable react-hooks/immutability */
 

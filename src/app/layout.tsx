@@ -3,6 +3,7 @@ import { Inter, JetBrains_Mono } from "next/font/google";
 import { site } from "@/content";
 import "lenis/dist/lenis.css";
 import "./globals.css";
+import { PageVeil } from "@/components/PageVeil";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -38,8 +39,15 @@ export const viewport: Viewport = {
  */
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="es" className={`${inter.variable} ${mono.variable}`}>
-      <body>{children}</body>
+    // suppressHydrationWarning: el script de carga marca <html data-loading> antes de hidratar
+    <html lang="es" className={`${inter.variable} ${mono.variable}`} suppressHydrationWarning>
+      <body>
+        {/* Inicio: bloquea el scroll mientras carga (el Loader lo quita). En línea, para que actúe antes
+            de hidratar. Al llegar al inicio navegando desde otra página, lo pone el propio Loader. */}
+        <script dangerouslySetInnerHTML={{ __html: "if(location.pathname==='/')document.documentElement.dataset.loading=''" }} />
+        {children}
+        <PageVeil />
+      </body>
     </html>
   );
 }

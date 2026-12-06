@@ -6,7 +6,7 @@
  */
 
 // La menor pentatónica, en la zona grave (Hz): una nota por capítulo
-const NOTES = [55, 65.41, 73.42, 82.41, 98, 110, 82.41, 73.42, 65.41, 55];
+const NOTES = [55, 65.41, 73.42, 82.41, 98, 110, 82.41, 73.42, 65.41, 61.74, 55];
 
 class Ambient {
   private ctx: AudioContext | null = null;

@@ -3,6 +3,7 @@ import { Contact } from "@/components/Contact";
 import { Hero } from "@/components/Hero";
 import { Manifesto } from "@/components/Manifesto";
 import { ProjectChapter } from "@/components/ProjectChapter";
+import { Skills } from "@/components/Skills";
 import { Stats } from "@/components/Stats";
 import { chapters, projects } from "@/content";
 
@@ -21,6 +22,7 @@ export default function Home() {
         const side = chapters.find((c) => c.sectionId === project.slug)?.textSide ?? "left";
         return <ProjectChapter key={project.slug} project={project} index={i} side={side} />;
       })}
+      <Skills />
       <Contact />
     </>
   );

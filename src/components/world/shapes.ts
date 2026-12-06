@@ -8,9 +8,10 @@ import * as THREE from "three";
  */
 
 /** Una forma por capítulo con sección (inicio … contacto), en el mismo orden que `chapters`. */
-export const SHAPE_COUNT = 9;
+export const SHAPE_COUNT = 10;
 export const PORTRAIT_SHAPE = 2; // Sobre mí
 export const FIRE_SHAPE = 4; // Flarelet
+export const ORBIT_SHAPE = 8; // Habilidades
 
 export type ShapeSet = {
   count: number;
@@ -18,6 +19,8 @@ export type ShapeSet = {
   shapes: Float32Array[];
   /** Por partícula: semilla, terreno del planeta (0 océano · 0.5 tierra · 1 fuego), brillo, retraso de la transición. */
   data: Float32Array;
+  /** Por partícula: anillo de la esfera orbital (0-4) o -1 si es del núcleo o del polvo. */
+  ring: Float32Array;
 };
 
 /* ───────────── Ruido de valor 3D (suficiente para deformar y repartir continentes) ───────────── */
@@ -191,6 +194,57 @@ function mobius(n: number, out: Float32Array) {
   }
 }
 
+/**
+ * 9 · Habilidades: esfera orbital. Un núcleo denso y cinco anillos inclinados (uno por área),
+ * como un átomo. Radio exterior 1. Cada anillo gira sobre su propio eje en el shader (uRingAxis).
+ */
+export const ORBIT_RINGS: { radius: number; axis: [number, number, number] }[] = (() => {
+  // Normales repartidas para que los anillos se crucen como las órbitas de un átomo
+  const tilt = (ax: number, az: number) => {
+    const v = new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(ax, 0, az));
+    return [v.x, v.y, v.z] as [number, number, number];
+  };
+  return [
+    { radius: 1, axis: tilt(1.25, 0.2) },
+    { radius: 0.9, axis: tilt(0.55, 1.05) },
+    { radius: 0.8, axis: tilt(-0.6, 0.95) },
+    { radius: 0.7, axis: tilt(1.0, -0.9) },
+    { radius: 0.6, axis: tilt(0.15, -0.25) },
+  ];
+})();
+
+function orbital(n: number, out: Float32Array, ring: Float32Array) {
+  const p = new THREE.Vector3();
+  const u = new THREE.Vector3();
+  const w = new THREE.Vector3();
+  const axes = ORBIT_RINGS.map((r) => new THREE.Vector3(...r.axis));
+  for (let i = 0; i < n; i++) {
+    const pick = Math.random();
+    if (pick < 0.16) {
+      // Núcleo: esfera densa con el centro más poblado
+      randomDirection(p).multiplyScalar(0.2 * Math.pow(Math.random(), 0.6));
+      ring[i] = -1;
+    } else if (pick < 0.24) {
+      // Polvo tenue alrededor
+      randomDirection(p).multiplyScalar(rand(0.25, 1.25));
+      ring[i] = -1;
+    } else {
+      const k = Math.floor(Math.random() * ORBIT_RINGS.length);
+      const n0 = axes[k];
+      // Base del plano del anillo
+      u.set(1, 0, 0);
+      if (Math.abs(n0.x) > 0.9) u.set(0, 0, 1);
+      u.cross(n0).normalize();
+      w.copy(n0).cross(u);
+      const a = rand(0, Math.PI * 2);
+      const r = ORBIT_RINGS[k].radius * (1 + rand(-0.018, 0.018));
+      p.copy(u).multiplyScalar(Math.cos(a) * r).addScaledVector(w, Math.sin(a) * r).addScaledVector(n0, rand(-0.015, 0.015));
+      ring[i] = k;
+    }
+    out.set([p.x, p.y, p.z], i * 3);
+  }
+}
+
 /** Imagen RGBA para muestrear (foto o silueta de marcador). */
 export type PortraitImage = { data: Uint8ClampedArray; width: number; height: number };
 
@@ -230,7 +284,7 @@ function portrait(n: number, out: Float32Array, img: PortraitImage) {
   }
 }
 
-/** 9 · Contacto: el texto muestreado de un canvas 2D. Normalizado a x ∈ [-1, 1]. */
+/** 10 · Contacto: el texto muestreado de un canvas 2D. Normalizado a x ∈ [-1, 1]. */
 function text(n: number, out: Float32Array, label: string, fontFamily: string) {
   const W = 1800, H = 420;
   const canvas = document.createElement("canvas");
@@ -276,6 +330,7 @@ export function buildShapes(
 ): ShapeSet {
   const shapes = Array.from({ length: SHAPE_COUNT }, () => new Float32Array(count * 3));
   const data = new Float32Array(count * 4);
+  const ring = new Float32Array(count).fill(-1);
   for (let i = 0; i < count; i++) {
     data[i * 4] = Math.random(); // semilla
     data[i * 4 + 1] = 0; // terreno (lo rellena planet)
@@ -290,6 +345,32 @@ export function buildShapes(
   helix(count, shapes[5]);
   heart(count, shapes[6]);
   mobius(count, shapes[7]);
-  text(count, shapes[8], opts.contactLabel, opts.fontFamily);
-  return { count, shapes, data };
+  orbital(count, shapes[ORBIT_SHAPE], ring);
+  text(count, shapes[9], opts.contactLabel, opts.fontFamily);
+  return { count, shapes, data, ring };
+}
+
+/**
+ * Figura de un proyecto sola (para el fondo de las páginas de caso de estudio).
+ * Devuelve posiciones (alto 2) y, para Flarelet, el canal de terreno (fuego / tierra).
+ */
+export function projectFigure(project: string, count: number) {
+  const positions = new Float32Array(count * 3);
+  const data = new Float32Array(count * 4);
+  switch (project) {
+    case "flarelet":
+      planet(count, positions, data);
+      break;
+    case "biomorfia":
+      helix(count, positions);
+      break;
+    case "banco":
+      heart(count, positions);
+      break;
+    default:
+      mobius(count, positions);
+  }
+  const terrain = new Float32Array(count);
+  for (let i = 0; i < count; i++) terrain[i] = data[i * 4 + 1];
+  return { positions, terrain };
 }

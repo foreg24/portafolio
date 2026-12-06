@@ -102,7 +102,7 @@ export default function CvPage() {
             <a
               href={cv.pdf}
               download
-              className="inline-flex items-center rounded-pill bg-accent px-5 py-2.5 text-[15px] font-medium text-on-accent hover:opacity-90"
+              className="inline-flex items-center rounded-pill bg-accent-fill px-5 py-2.5 text-[15px] font-medium text-on-accent hover:opacity-90"
             >
               Descargar hoja de vida (PDF)
             </a>

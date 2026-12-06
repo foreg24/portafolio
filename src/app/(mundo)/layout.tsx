@@ -11,8 +11,6 @@ import { World } from "@/components/world/World";
 export default function WorldLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <>
-      {/* Bloquea el scroll mientras carga (el Loader lo quita). Va en línea para que actúe antes de hidratar. */}
-      <script dangerouslySetInnerHTML={{ __html: "document.documentElement.dataset.loading=''" }} />
       {/* Sin JavaScript: no hay pantalla de carga ni bloqueo de scroll */}
       <noscript>
         <style>{`[data-loader]{display:none!important}[data-nav]{visibility:visible!important;opacity:1!important}`}</style>

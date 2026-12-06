@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { chapters } from "@/content";
-import { RING_SPACING, SHAPE_COUNT } from "./shapes";
+import { orbitLayout } from "@/lib/skillsOrbit";
+import { world } from "@/lib/world";
+import { ORBIT_SHAPE, RING_SPACING, SHAPE_COUNT } from "./shapes";
 import type { FigureUniforms } from "./morph";
 
 /*
@@ -89,6 +91,10 @@ export function layoutFigures(u: FigureUniforms, fov: number, aspect: number, mo
         scale = mobile ? (0.57 * hh) / RING_SPACING : (0.64 * hh * aspect) / RING_SPACING;
         break;
       }
+      case "habilidades":
+        // Provisional: fitSkillsOrbit la coloca exacta sobre el HTML (#skills-orbit)
+        fit = { height: 0.5, x: 0, y: 0, depth: camPos.distanceTo(target), spin: 0.04 };
+        break;
       case "contacto":
         // Texto: escala por ancho (x local ∈ [-1, 1]); arriba, sobre el bloque de contacto
         // Sin giro: de frente se lee mejor (el ruido curl ya le da movimiento)
@@ -110,6 +116,44 @@ export function layoutFigures(u: FigureUniforms, fov: number, aspect: number, mo
     u.uScale.value[k] = scale ?? fit.height * hh;
     u.uSpin.value[k] = fit.spin;
   }
+}
+
+/** Posición de un elemento en el documento, sin las transformaciones del scroll. */
+function docTop(el: HTMLElement) {
+  let y = 0;
+  for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) y += e.offsetTop;
+  return y;
+}
+function docLeft(el: HTMLElement) {
+  let x = 0;
+  for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) x += e.offsetLeft;
+  return x;
+}
+
+/**
+ * Habilidades: centra la esfera orbital en el área #skills-orbit, con el radio de orbitLayout.
+ * La cámara del capítulo mira de frente, así que basta pasar de píxeles a unidades a su distancia.
+ * La cámara llega al capítulo cuando la sección toca el borde superior: ahí se mide.
+ */
+export function fitSkillsOrbit(u: FigureUniforms, fov: number) {
+  const orbit = document.getElementById("skills-orbit");
+  const section = document.getElementById("habilidades");
+  if (!orbit || !section) return;
+  const { cx, cy, R } = orbitLayout(orbit.offsetWidth, orbit.offsetHeight);
+  const sx = docLeft(orbit) + cx;
+  const sy = docTop(orbit) - docTop(section) + cy;
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  const chapter = chapters[ORBIT_SHAPE + 1];
+  const camPos = v3(chapter.camera.position);
+  const target = v3(chapter.camera.target);
+  const worldPerPx = (2 * camPos.distanceTo(target) * Math.tan((fov * Math.PI) / 360)) / H;
+  u.uCenter.value[ORBIT_SHAPE].set(target.x + (sx - W / 2) * worldPerPx, target.y + (H / 2 - sy) * worldPerPx, target.z);
+  u.uScale.value[ORBIT_SHAPE] = R * worldPerPx;
+  // Durante la pausa del capítulo la esfera sube con el HTML (ver SkillsAnchor)
+  world.skillsScroll.top = docTop(section);
+  world.skillsScroll.hold = Math.max(0, section.offsetHeight - H);
+  world.skillsScroll.worldPerPx = worldPerPx;
 }
 
 /**

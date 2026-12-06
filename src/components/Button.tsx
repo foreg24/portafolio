@@ -13,8 +13,8 @@ const base =
   "disabled:pointer-events-none disabled:opacity-40";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-accent text-on-accent hover:opacity-85",
-  secondary: "border border-accent text-accent hover:bg-accent hover:text-on-accent",
+  primary: "bg-accent-fill text-on-accent hover:opacity-85",
+  secondary: "border border-accent text-accent hover:bg-accent-fill hover:border-accent-fill hover:text-on-accent",
 };
 
 type CommonProps = { variant?: Variant; children: ReactNode; className?: string };

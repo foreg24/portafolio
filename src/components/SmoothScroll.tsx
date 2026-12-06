@@ -56,6 +56,13 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
         if (!el || max <= 0) return i / (all.length - 1);
         return clamp((el.getBoundingClientRect().top + window.scrollY) / max, 0, 1);
       });
+      // Pausas: hasta que el final de la sección llega al borde inferior de la pantalla
+      world.holds = chapters.slice(1).map((c, i) => {
+        const el = c.hold && c.sectionId ? document.getElementById(c.sectionId) : null;
+        if (!el || max <= 0) return world.stops[i];
+        const end = el.getBoundingClientRect().top + window.scrollY + el.offsetHeight - window.innerHeight;
+        return Math.max(world.stops[i], clamp(end / max, 0, 1));
+      });
     };
     ScrollTrigger.addEventListener("refresh", computeStops);
     ScrollTrigger.refresh();

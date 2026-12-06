@@ -1,5 +1,7 @@
 import * as THREE from "three";
-import { FIRE_SHAPE, PORTRAIT_SHAPE, SHAPE_COUNT, type ShapeSet } from "./shapes";
+import { FIRE_SHAPE, ORBIT_RINGS, ORBIT_SHAPE, PORTRAIT_SHAPE, SHAPE_COUNT, type ShapeSet } from "./shapes";
+
+const RINGS = ORBIT_RINGS.length;
 import { textMaskGLSL, type TextRectUniforms } from "./textRects";
 import { TRAIL_SIZE, type TrailUniforms } from "./trail";
 
@@ -92,6 +94,13 @@ const vertexShader = /* glsl */ `
   ${textMaskGLSL}
   uniform float uTextRest;    // atenuación en reposo (durante las transiciones es casi total)
   uniform float uPortrait;    // 0 → 1: las partículas del retrato ceden el paso a la foto real
+  uniform float uExit;        // 0 → 1: salida a otra página (las partículas se dispersan y se apagan)
+
+  // Habilidades: eje de giro de cada anillo y cuánto se ilumina (el área elegida en el HTML)
+  uniform vec3 uRingAxis[${RINGS}];
+  uniform float uRingFocus[${RINGS}];
+  uniform float uRingAny;     // 0 → 1: hay un área elegida (los demás anillos se atenúan)
+  attribute float aRing;      // anillo de la esfera orbital (-1: núcleo o polvo)
 
   ${Array.from({ length: SHAPE_COUNT - 1 }, (_, k) => `attribute vec3 aS${k + 1};`).join(" ")}
   attribute vec4 aData;       // semilla, terreno del planeta, brillo, retraso
@@ -154,6 +163,20 @@ const vertexShader = /* glsl */ `
     return len > 0.26 ? disp * (0.26 / len) : disp;
   }
 
+  // Rotación de Rodrigues: v alrededor del eje unitario k
+  vec3 rotAxis(vec3 v, vec3 k, float a) {
+    float c = cos(a), sn = sin(a);
+    return v * c + cross(k, v) * sn + k * dot(k, v) * (1.0 - c);
+  }
+
+  // Esfera orbital: cada anillo gira sobre su eje, a su propio ritmo
+  vec3 orbit(vec3 l) {
+    if (aRing < 0.0) return l;
+    int r = int(aRing + 0.5);
+    float speed = 0.16 + 0.05 * aRing;
+    return rotAxis(l, uRingAxis[r], uTime * speed * uMotion * (mod(aRing, 2.0) < 0.5 ? 1.0 : -1.0));
+  }
+
   void main() {
     float seed = aData.x;
     float delay = aData.w;
@@ -166,6 +189,8 @@ const vertexShader = /* glsl */ `
     float local = stage(k + 1.0, delay);
     float scatter = sin(local * 3.14159) * uDisperse;
     // Ruido curl solo durante la transición (es lo caro); en reposo, una respiración barata
+    // Al salir hacia otra página, todas se dispersan a la vez (y se apagan, ver vAlpha)
+    scatter += uExit * uExit * 9.0;
     if (scatter > 0.001) {
       vec3 flow = curl(p * 0.09 + vec3(0.0, uTime * 0.03, seed * 0.5));
       p += flow * scatter;
@@ -206,7 +231,17 @@ const vertexShader = /* glsl */ `
     float flick = 0.55 + 0.45 * sin(uTime * 9.0 + seed * 50.0) * sin(uTime * 3.3 + seed * 17.0);
     col = mix(col, vec3(1.0, 0.478, 0.102) * (1.4 + 1.2 * flick), fire);
 
-    float size = uSize * (0.7 + bright * 0.7) * (1.0 + fire * 0.9);
+    // Habilidades: el anillo del área elegida se ilumina en azul; los demás se atenúan
+    float orbitW = 1.0 - clamp(abs(uMorph - ${ORBIT_SHAPE}.0), 0.0, 1.0);
+    float glow = 0.0;
+    float dimRing = 1.0;
+    if (orbitW > 0.0 && aRing >= 0.0) {
+      glow = uRingFocus[int(aRing + 0.5)] * orbitW;
+      dimRing = 1.0 - uRingAny * 0.55 * orbitW * (1.0 - glow);
+      col = mix(col, vec3(0.42, 0.74, 1.0) * 2.4, glow);
+    }
+
+    float size = uSize * (0.7 + bright * 0.7) * (1.0 + fire * 0.9) * (1.0 + glow * 0.6);
     gl_PointSize = min(size * uPixelRatio * (14.0 / dist), 10.0 * uPixelRatio);
 
     float fadeNear = smoothstep(1.0, 3.0, dist);
@@ -218,7 +253,7 @@ const vertexShader = /* glsl */ `
     float textFade = 1.0 - inText * max(transit * 0.98, uTextRest);
     // En "Sobre mí" las partículas se funden con la foto real (queda un polvo tenue)
     float portraitFade = 1.0 - portraitW * uPortrait * 0.88;
-    vAlpha = fadeNear * fadeFar * uOpacity * textFade * portraitFade;
+    vAlpha = fadeNear * fadeFar * uOpacity * textFade * portraitFade * dimRing * (1.0 - uExit);
     vColor = col;
   }
 `;
@@ -266,6 +301,10 @@ export type MorphUniforms = {
   uTanHalf: { value: number };
   uTextRest: { value: number };
   uPortrait: { value: number };
+  uExit: { value: number };
+  uRingAxis: { value: THREE.Vector3[] };
+  uRingFocus: { value: number[] };
+  uRingAny: { value: number };
 } & FigureUniforms &
   TrailUniforms &
   TextRectUniforms;
@@ -286,6 +325,7 @@ export function createMorph(
   geometry.setAttribute("position", new THREE.BufferAttribute(set.shapes[0], 3));
   for (let k = 1; k < SHAPE_COUNT; k++) geometry.setAttribute(`aS${k}`, new THREE.BufferAttribute(set.shapes[k], 3));
   geometry.setAttribute("aData", new THREE.BufferAttribute(set.data, 4));
+  geometry.setAttribute("aRing", new THREE.BufferAttribute(set.ring, 1));
 
   const uniforms: MorphUniforms = {
     uTime: { value: 0 },
@@ -300,6 +340,10 @@ export function createMorph(
     uTanHalf: { value: Math.tan((opts.fov * Math.PI) / 360) },
     uTextRest: { value: 0.9 },
     uPortrait: { value: 0 },
+    uExit: { value: 0 },
+    uRingAxis: { value: ORBIT_RINGS.map((r) => new THREE.Vector3(...r.axis)) },
+    uRingFocus: { value: new Array(RINGS).fill(0) },
+    uRingAny: { value: 0 },
     // Compartidos: colocación de figuras, estela del cursor y bloques de texto (se actualizan una vez por frame)
     ...opts.figures,
     ...opts.trail,

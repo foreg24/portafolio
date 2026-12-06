@@ -14,6 +14,8 @@
   --line: #38383a;
   --accent: #2997ff;
   --on-accent: #ffffff;
+  /* Relleno de los botones: más oscuro que el acento para que el texto blanco llegue a 4.5:1 */
+  --accent-fill: #0071e3;
   /* Fondo azul muy oscuro para secciones destacadas */
   --bg-deep: #020b1a;
   /* Vidrio */
@@ -55,6 +57,7 @@
   --color-surface: var(--surface);
   --color-fg: var(--fg);
   --color-muted: var(--muted);
+  --color-accent-fill: var(--accent-fill);
   --color-line: var(--line);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
@@ -382,5 +385,21 @@ body {
     content: " (" attr(href) ")";
     font-size: 0.85em;
     color: #444444;
+  }
+}
+
+/* ── Habilidades: logos del stack, monocromos; color de marca al pasar el cursor o enfocar ── */
+.stack-logo:hover,
+.stack-logo:focus-visible {
+  color: var(--brand);
+  transform: translateY(-2px);
+}
+.stack-logo:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .stack-logo:hover,
+  .stack-logo:focus-visible {
+    transform: none;
   }
 }

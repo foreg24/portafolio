@@ -2,7 +2,8 @@ import { Button } from "@/components/Button";
 import { Reveal } from "@/components/Reveal";
 import { Scramble } from "@/components/hud/Scramble";
 import { Section } from "@/components/Section";
-import { projectsSection, type Project } from "@/content";
+import { TransitionButton } from "@/components/TransitionLink";
+import { caseFor, caseSection, projectsSection, type Project } from "@/content";
 import { motionTokens } from "@/lib/motion";
 
 /** Capítulo de un proyecto. El texto va a un lado; el elemento 3D del capítulo, al otro. */
@@ -10,6 +11,7 @@ export function ProjectChapter({ project, index, side }: { project: Project; ind
   const s = motionTokens.stagger;
   // Nombres largos con un tamaño menor: así no pasan de 2 líneas en escritorio
   const titleSize = project.name.length > 18 ? "text-headline" : "text-hero";
+  const study = caseFor(project.slug);
 
   return (
     <Section id={project.slug} chapter figureSpace>
@@ -45,6 +47,16 @@ export function ProjectChapter({ project, index, side }: { project: Project; ind
               {link.label}
             </Button>
           ))}
+          {study && (
+            // Al volver del caso, el portafolio aparece en este mismo capítulo
+            <TransitionButton
+              href={`/proyectos/${study.slug}`}
+              returnSection={project.slug}
+              variant={project.links.length ? "secondary" : "primary"}
+            >
+              {caseSection.explore} <span aria-hidden="true">→</span>
+            </TransitionButton>
+          )}
           {project.note ? (
             // Fondo sólido oscuro: el azul de acento sobre él supera 4.5:1 aunque haya partículas detrás
             <span className="rounded-pill border border-accent/60 bg-[#06101c] px-4 py-1.5 font-mono text-xs font-medium uppercase tracking-[0.14em] text-[#5cb2ff]">
