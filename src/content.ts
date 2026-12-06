@@ -9,7 +9,7 @@ export const site = {
   role: "Estudiante de Ingeniería de Software · USCO",
   description:
     "Portafolio de Jesús David Forero Sánchez, estudiante de Ingeniería de Software en la Universidad Surcolombiana. Productos web, de datos e inteligencia artificial para problemas reales.",
-  url: "", // Pon aquí el dominio final cuando lo tengas (p. ej. https://tunombre.is-a.dev)
+  url: "https://portafolioforero.vercel.app", // Dominio público (metadatos, sitemap, CV y PDF)
   locale: "es_CO",
 };
 
