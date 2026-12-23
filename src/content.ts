@@ -9,8 +9,10 @@ export const site = {
   role: "Estudiante de Ingeniería de Software · USCO",
   description:
     "Portafolio de Jesús David Forero Sánchez, estudiante de Ingeniería de Software en la Universidad Surcolombiana. Productos web, de datos e inteligencia artificial para problemas reales.",
-  url: "https://portafolioforero.vercel.app", // Dominio público (metadatos, sitemap, CV y PDF)
+  url: "https://jesusforero.is-a.dev", // Dominio público (metadatos, sitemap, CV y PDF)
   locale: "es_CO",
+  /** Código de verificación de Google Search Console (meta "google-site-verification"). Vacío: no se publica. */
+  googleVerification: "",
 };
 
 export const nav = [

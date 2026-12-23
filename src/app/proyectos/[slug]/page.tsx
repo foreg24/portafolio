@@ -11,6 +11,7 @@ import { TransitionButton, TransitionLink } from "@/components/TransitionLink";
 import { CaseBackground } from "@/components/case/CaseBackground";
 import { Diagram } from "@/components/case/Diagram";
 import { caseSection, cases, chapters, isUnwritten, projects, site } from "@/content";
+import { JsonLd, caseJsonLd } from "@/lib/jsonld";
 
 const DEV = process.env.NODE_ENV !== "production";
 
@@ -81,6 +82,7 @@ export default async function CasePage({ params }: Params) {
   let n = 0;
   return (
     <div className="relative min-h-screen overflow-x-clip">
+      <JsonLd data={caseJsonLd(study, project)} />
       {/* Niebla: degradado fijo con el tono del capítulo del proyecto, detrás de las partículas */}
       <div
         aria-hidden="true"

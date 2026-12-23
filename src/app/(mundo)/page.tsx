@@ -6,6 +6,7 @@ import { ProjectChapter } from "@/components/ProjectChapter";
 import { Skills } from "@/components/Skills";
 import { Stats } from "@/components/Stats";
 import { chapters, projects } from "@/content";
+import { JsonLd, personJsonLd } from "@/lib/jsonld";
 
 /*
  * Cada sección es un capítulo del mundo 3D (ver `chapters` en content.ts).
@@ -14,6 +15,7 @@ import { chapters, projects } from "@/content";
 export default function Home() {
   return (
     <>
+      <JsonLd data={personJsonLd} />
       <Hero />
       <Manifesto />
       <AboutChapter />

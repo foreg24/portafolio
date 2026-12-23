@@ -30,6 +30,8 @@ export const metadata: Metadata = {
   authors: [{ name: site.name, url: "https://github.com/foreg24" }],
   creator: site.name,
   alternates: { canonical: "/" },
+  // Google Search Console: el código se pone en site.googleVerification (content.ts)
+  ...(site.googleVerification ? { verification: { google: site.googleVerification } } : {}),
   openGraph: {
     title: ogTitle,
     description: ogDescription,
