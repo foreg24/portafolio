@@ -293,7 +293,7 @@ export const about = {
 export const contact = {
   title: "Hablemos.",
   subtitle: "Estoy abierto a prácticas, proyectos y colaboraciones.",
-  email: "[CORREO]", // Pon aquí tu correo público. Mientras sea un marcador (o esté vacío) no se muestra.
+  email: "contacto@jesusforero.is-a.dev", // Correo público. Si es un marcador (o está vacío) no se muestra.
   links: [
     { label: "GitHub", href: "https://github.com/foreg24" },
     { label: "LinkedIn", href: "https://www.linkedin.com/in/jesusdforero240608" },
