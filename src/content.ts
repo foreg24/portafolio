@@ -11,6 +11,9 @@ export const site = {
     "Portafolio de Jesús David Forero Sánchez, estudiante de Ingeniería de Software en la Universidad Surcolombiana. Productos web, de datos e inteligencia artificial para problemas reales.",
   url: "https://jesusforero.is-a.dev", // Dominio público (metadatos, sitemap, CV y PDF)
   locale: "es_CO",
+  /** Resumen factual para buscadores (también con IA): va en el pie del inicio y en /llms.txt. */
+  summary:
+    "Jesús David Forero Sánchez es estudiante de Ingeniería de Software en la Universidad Surcolombiana (Neiva, Colombia). Desarrolla proyectos web, de datos e inteligencia artificial, como Flarelet (NASA Space Apps Challenge 2026) y BiomorfIA (póster en AMITIC-TEDUCA 2026).",
   /** Código de verificación de Google Search Console (meta "google-site-verification"). Vacío: no se publica. */
   googleVerification: "",
 };

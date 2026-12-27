@@ -33,7 +33,9 @@ export function Contact() {
         </Button>
       </Reveal>
       </div>
-      <p className="mt-16 text-xs text-muted">
+      {/* Resumen factual: texto real en el HTML del servidor (buscadores y asistentes con IA) */}
+      <p className="mx-auto mt-16 max-w-2xl text-xs leading-relaxed text-muted">{site.summary}</p>
+      <p className="mt-4 text-xs text-muted">
         © {new Date().getFullYear()} {site.name}
       </p>
     </section>
