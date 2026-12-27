@@ -10,9 +10,11 @@ const reduceMotion = () => typeof window !== "undefined" && window.matchMedia("(
  * Anima `el` de caracteres aleatorios al texto final ("descifrado"). Cada carácter se fija en un
  * momento distinto; espacios y signos se mantienen. Dura `duration` ms (< 600). Devuelve un cancelador.
  */
-export function scrambleTo(el: HTMLElement, text: string, duration = 520): () => void {
+export function scrambleTo(el: HTMLElement, text: string, duration = 520, attr?: string): () => void {
+  // Con `attr`, el texto se escribe en ese atributo (lo dibuja un ::before), no en el DOM
+  const write = attr ? (t: string) => el.setAttribute(attr, t) : (t: string) => (el.textContent = t);
   if (reduceMotion() || diag("noscramble")) {
-    el.textContent = text;
+    write(text);
     return () => {};
   }
   const chars = [...text];
@@ -24,17 +26,18 @@ export function scrambleTo(el: HTMLElement, text: string, duration = 520): () =>
     const t = now - start;
     if (now - last > 28 || t >= duration) {
       last = now;
-      el.textContent = chars
-        .map((c, i) => (t >= settle[i] || /\s|[·.,:;—–\-()/]/.test(c) ? c : GLYPHS[(Math.random() * GLYPHS.length) | 0]))
-        .join("");
+      write(
+        chars.map((c, i) => (t >= settle[i] || /\s|[·.,:;—–\-()/]/.test(c) ? c : GLYPHS[(Math.random() * GLYPHS.length) | 0]))
+        .join(""),
+      );
     }
     if (t < duration) raf = requestAnimationFrame(tick);
-    else el.textContent = text;
+    else write(text);
   };
   raf = requestAnimationFrame(tick);
   return () => {
     cancelAnimationFrame(raf);
-    el.textContent = text;
+    write(text);
   };
 }
 
@@ -42,7 +45,8 @@ export function scrambleTo(el: HTMLElement, text: string, duration = 520): () =>
  * Texto que se "descifra" la primera vez que entra en pantalla.
  * El texto final ocupa su sitio (invisible) y el descifrado se dibuja encima: no hay saltos de diseño.
  * Los lectores de pantalla leen siempre el texto final (en un span sr-only: aria-label no está
- * permitido en párrafos).
+ * permitido en párrafos). Las dos capas visuales son ::before con el texto en data-text: así el HTML
+ * (el que leen buscadores y asistentes) tiene el texto una sola vez.
  */
 export function Scramble({
   text,
@@ -67,7 +71,7 @@ export function Scramble({
       ([entry]) => {
         if (!entry.isIntersecting) return;
         io.disconnect();
-        cancel = scrambleTo(ov, text, duration);
+        cancel = scrambleTo(ov, text, duration, "data-text");
       },
       { threshold: 0.6 },
     );
@@ -82,10 +86,8 @@ export function Scramble({
     <Tag ref={root} className={className}>
       <span className="sr-only">{text}</span>
       <span aria-hidden="true" className="relative inline-block">
-        <span className="invisible">{text}</span>
-        <span ref={overlay} className="absolute inset-0">
-          {text}
-        </span>
+        <span className="invisible before:content-[attr(data-text)]" data-text={text} />
+        <span ref={overlay} className="absolute inset-0 before:content-[attr(data-text)]" data-text={text} />
       </span>
     </Tag>
   );
